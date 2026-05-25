@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Frans Flashcards – Français 4</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: system-ui, sans-serif;
+    background: #f0f0f0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px;
+  }
+
+  h1 { font-size: 1.4rem; margin-bottom: 4px; }
+  .subtitle { font-size: .85rem; color: #888; margin-bottom: 20px; }
+
+  /* Topic picker */
+  #topic-screen { width: 100%; max-width: 520px; }
+  #topic-screen h2 { margin-bottom: 14px; font-size: 1rem; color: #555; }
+
+  .topic-group { margin-bottom: 20px; }
+  .topic-group-label { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: #aaa; margin-bottom: 8px; }
+
+  .topic-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 12px 16px;
+    background: #fff;
+    border: 2px solid #e0e0e0;
+    border-radius: 10px;
+    font-size: .95rem;
+    cursor: pointer;
+    text-align: left;
+    margin-bottom: 6px;
+    transition: border-color .15s, background .15s;
+  }
+  .topic-btn:hover { border-color: #555; background: #fafafa; }
+  .topic-btn .count { font-size: .8rem; color: #aaa; white-space: nowrap; margin-left: 8px; }
+
+  .btn-all {
+    display: block;
+    width: 100%;
+    padding: 13px 16px;
+    background: #222;
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    font-size: .95rem;
+    cursor: pointer;
+    margin-bottom: 20px;
+    text-align: center;
+    font-weight: 600;
+  }
+  .btn-all:hover { background: #333; }
+
+  /* Card screen */
+  #card-screen { display: none; width: 100%; max-width: 480px; }
+
+  .progress-bar-wrap { background: #ddd; border-radius: 99px; height: 8px; margin-bottom: 6px; }
+  .progress-bar { background: #22c55e; height: 8px; border-radius: 99px; transition: width .3s; }
+  .progress-row { display: flex; justify-content: space-between; font-size: .82rem; color: #888; margin-bottom: 6px; }
+  .queue-label { color: #f59e0b; }
+  .topic-name-label { font-size: .8rem; color: #aaa; margin-bottom: 16px; text-align: center; }
+
+  /* Flip card */
+  .card-wrap { perspective: 1000px; height: 230px; cursor: pointer; margin-bottom: 14px; }
+  .card-inner {
+    position: relative; width: 100%; height: 100%;
+    transform-style: preserve-3d; transition: transform .4s;
+  }
+  .card-inner.flipped { transform: rotateY(180deg); }
+  .card-face {
+    position: absolute; inset: 0; backface-visibility: hidden;
+    background: #fff; border-radius: 14px; border: 2px solid #ddd;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 24px; text-align: center;
+  }
+  .card-face.back { transform: rotateY(180deg); background: #f9fff9; border-color: #86efac; }
+  .card-face .label { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: #bbb; margin-bottom: 10px; }
+  .card-face .word { font-size: 1.55rem; font-weight: 700; line-height: 1.3; }
+  .card-face .hint { font-size: .82rem; color: #999; margin-top: 10px; font-style: italic; }
+  .flip-hint { font-size: .8rem; color: #ccc; text-align: center; margin-bottom: 18px; }
+
+  /* Buttons */
+  .answer-btns { display: none; gap: 12px; }
+  .answer-btns.visible { display: flex; }
+  .answer-btns button {
+    flex: 1; padding: 14px; border: none; border-radius: 10px;
+    font-size: 1rem; font-weight: 600; cursor: pointer; transition: opacity .15s;
+  }
+  .answer-btns button:hover { opacity: .82; }
+  .btn-wrong { background: #fee2e2; color: #dc2626; }
+  .btn-right { background: #dcfce7; color: #16a34a; }
+
+  #back-btn {
+    margin-top: 22px; background: none; border: none;
+    color: #aaa; cursor: pointer; font-size: .82rem; text-decoration: underline;
+    display: block; text-align: center;
+  }
+
+  /* Done screen */
+  #done-screen {
+    display: none; text-align: center; background: #fff;
+    border-radius: 14px; padding: 40px 24px; max-width: 400px; width: 100%;
+  }
+  #done-screen .big { font-size: 3rem; margin-bottom: 12px; }
+  #done-screen h2 { margin-bottom: 8px; }
+  #done-screen p { color: #666; margin-bottom: 24px; font-size: .9rem; }
+  #done-screen button {
+    padding: 12px 24px; border: none; border-radius: 8px;
+    font-size: .95rem; cursor: pointer; margin: 4px;
+  }
+  #retry-btn { background: #222; color: #fff; }
+  #home-btn { background: #eee; color: #333; }
+</style>
+</head>
+<body>
+
+<h1>Frans Flashcards</h1>
+<p class="subtitle">Français 4 — volledige vocabulaire</p>
+
+<!-- TOPIC SCREEN -->
+<div id="topic-screen">
+  <button class="btn-all" id="btn-all">▶ Alles oefenen</button>
+  <h2>Of kies een onderdeel:</h2>
+  <div id="topic-list"></div>
+</div>
+
+<!-- CARD SCREEN -->
+<div id="card-screen">
+  <div class="progress-bar-wrap">
+    <div class="progress-bar" id="progress-bar" style="width:0%"></div>
+  </div>
+  <div class="progress-row">
+    <span id="progress-label">0 / 0 juist</span>
+    <span class="queue-label" id="queue-label"></span>
+  </div>
+  <div class="topic-name-label" id="topic-name-label"></div>
+
+  <div class="card-wrap" id="card-wrap">
+    <div class="card-inner" id="card-inner">
+      <div class="card-face front">
+        <div class="label">Nederlands</div>
+        <div class="word" id="front-word"></div>
+        <div class="hint" id="front-hint"></div>
+      </div>
+      <div class="card-face back">
+        <div class="label">Frans</div>
+        <div class="word" id="back-word"></div>
+        <div class="hint" id="back-hint"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="flip-hint" id="flip-hint">Klik op de kaart om het antwoord te zien</div>
+
+  <div class="answer-btns" id="answer-btns">
+    <button class="btn-wrong" id="btn-wrong">✗ Fout</button>
+    <button class="btn-right" id="btn-right">✓ Juist</button>
+  </div>
+
+  <button id="back-btn">← Terug naar onderdelen</button>
+</div>
+
+<!-- DONE SCREEN -->
+<div id="done-screen">
+  <div class="big">🎉</div>
+  <h2>Alles juist!</h2>
+  <p id="done-msg"></p>
+  <button id="retry-btn">Opnieuw oefenen</button>
+  <button id="home-btn">← Andere onderdelen</button>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  VOCABULAIRE — Français 4 (volledig)
+// ═══════════════════════════════════════════════════════════
+
+const DATA = {
+
+  "Les déplacements professionnels": [
+    { fr: "La veille", nl: "De dag ervoor" },
+    { fr: "Le décalage horaire", nl: "Het tijdsverschil" },
+    { fr: "Tenir compte de quelque chose", nl: "Rekening houden met iets" },
+    { fr: "Tenir quelqu'un au courant de quelque chose", nl: "Iemand op de hoogte houden van iets" },
+    { fr: "Une fête en l'honneur de quelqu'un", nl: "Een feest ter ere van iemand" },
+    { fr: "Une escale", nl: "Een tussenstop" },
+    { fr: "Un terminal", nl: "Een terminal" },
+    { fr: "La classe affaires", nl: "De businessclass" },
+    { fr: "La classe économique", nl: "De economyclass" },
+    { fr: "Un vol direct / sans escale", nl: "Een rechtstreekse vlucht / zonder tussenstop" },
+    { fr: "Un vol domestique", nl: "Een binnenlandse vlucht" },
+    { fr: "À bord", nl: "Aan boord" },
+    { fr: "L'itinéraire", nl: "De reisroute" },
+    { fr: "La réservation", nl: "De reservering" },
+    { fr: "Une modification", nl: "Een wijziging" },
+    { fr: "Une annulation", nl: "Een annulering" },
+    { fr: "Les conditions tarifaires", nl: "De tariefvoorwaarden" },
+    { fr: "Un véhicule de service", nl: "Een dienstwagen (enkel professioneel)" },
+    { fr: "Un véhicule de fonction", nl: "Een bedrijfswagen (ook privé)" },
+    { fr: "Une note de frais", nl: "Een onkostennota" },
+    { fr: "Une facture / un reçu", nl: "Een factuur / een bon" },
+    { fr: "Les tickets restaurant / chèques-repas", nl: "Maaltijdcheques" },
+    { fr: "L'indemnité de déplacement", nl: "De reisvergoeding" },
+    { fr: "La prime de déplacement", nl: "De reispremie" },
+  ],
+
+  "Hébergement & réserveren": [
+    { fr: "Je cherche un hébergement pour la nuit", nl: "Ik zoek een slaapplek voor de nacht" },
+    { fr: "Le check-out", nl: "Het uitchecken" },
+    { fr: "Une consigne pour les bagages", nl: "Een bagagedepot" },
+    { fr: "Le petit déjeuner est compris", nl: "Het ontbijt is inbegrepen" },
+    { fr: "Je voudrais une facture", nl: "Ik wil een factuur" },
+    { fr: "C'est pour la note de frais", nl: "Het is voor de onkostennota" },
+  ],
+
+  "Les événements professionnels — stand": [
+    { fr: "Un salon", nl: "Een beurs / salon" },
+    { fr: "Une foire", nl: "Een jaarmarkt / beurs" },
+    { fr: "Un congrès", nl: "Een congres" },
+    { fr: "Un exposant", nl: "Een exposant" },
+    { fr: "Un visiteur", nl: "Een bezoeker" },
+    { fr: "Un stand", nl: "Een stand" },
+    { fr: "Un emplacement", nl: "Een plaats" },
+    { fr: "Une hôtesse", nl: "Een hostess" },
+    { fr: "Un badge", nl: "Een badge" },
+    { fr: "Un billet d'entrée", nl: "Een ingangsticket" },
+    { fr: "Une enseigne lumineuse", nl: "Een lichtbord" },
+    { fr: "Une cloison de séparation", nl: "Een scheidingswand" },
+    { fr: "Une étagère", nl: "Een rek" },
+    { fr: "Un présentoir", nl: "Een display" },
+    { fr: "L'éclairage", nl: "De verlichting" },
+    { fr: "Un spot", nl: "Een spot" },
+    { fr: "Une prise de courant", nl: "Een stopcontact" },
+    { fr: "La moquette", nl: "Het tapijt" },
+    { fr: "Le montage / le démontage", nl: "De opbouw / de afbraak" },
+    { fr: "Aménager un stand", nl: "Een stand inrichten" },
+    { fr: "Le forfait", nl: "Het pakket (alles inbegrepen)" },
+    { fr: "Le référencement au catalogue", nl: "De vermelding in de catalogus" },
+  ],
+
+  "Organisateur d'événements — général": [
+    { fr: "L'organisateur d'événements", nl: "De eventorganisator" },
+    { fr: "Le client", nl: "De klant / opdrachtgever" },
+    { fr: "Les coordonnées", nl: "De contactgegevens" },
+    { fr: "Le budget", nl: "Het budget" },
+    { fr: "La facturation", nl: "De facturatie" },
+    { fr: "Le fournisseur", nl: "De leverancier" },
+    { fr: "La TVA", nl: "De BTW" },
+  ],
+
+  "Types d'événements": [
+    { fr: "Une conférence", nl: "Een voordracht" },
+    { fr: "Une réunion", nl: "Een vergadering" },
+    { fr: "Une rencontre", nl: "Een ontmoeting / gesprek" },
+    { fr: "Un séminaire", nl: "Een seminarie" },
+    { fr: "Une fête du personnel", nl: "Een personeelsfeest" },
+    { fr: "Une inauguration", nl: "Een inhuldiging" },
+    { fr: "Une journée portes ouvertes", nl: "Een opendeurdag" },
+    { fr: "Un teambuilding", nl: "Een teambuilding" },
+    { fr: "Un walking dinner", nl: "Een walking dinner" },
+    { fr: "Un incentive", nl: "Een incentive (motiverend event)" },
+    { fr: "Un lancement événementiel", nl: "Een productlancering" },
+    { fr: "Une conférence de presse", nl: "Een persconferentie" },
+    { fr: "Une réception privée", nl: "Een privéreceptie" },
+    { fr: "Un family day", nl: "Een familiedag" },
+    { fr: "Un public cible", nl: "Een doelpubliek" },
+    { fr: "Un participant", nl: "Een deelnemer" },
+    { fr: "Un événement grand public", nl: "Een evenement voor het grote publiek" },
+  ],
+
+  "Salle, technique & restauration": [
+    { fr: "La disposition de la salle", nl: "De zaalopstelling" },
+    { fr: "Une table haute", nl: "Een hoge tafel" },
+    { fr: "La scène", nl: "Het podium" },
+    { fr: "Un micro", nl: "Een microfoon" },
+    { fr: "Un écran de projection", nl: "Een projectiescherm" },
+    { fr: "La traduction", nl: "De vertaling" },
+    { fr: "Un ordinateur portable", nl: "Een laptop" },
+    { fr: "Les casques", nl: "De headsets" },
+    { fr: "La restauration / le service traiteur", nl: "De catering" },
+    { fr: "Une pause-café", nl: "Een koffiepauze" },
+    { fr: "Un buffet chaud / froid", nl: "Een warm / koud buffet" },
+    { fr: "Le service à table", nl: "De bediening aan tafel" },
+    { fr: "Un menu personnalisé", nl: "Een gepersonaliseerd menu" },
+    { fr: "L'accueil", nl: "De ontvangst" },
+    { fr: "La table d'accueil", nl: "De ontvangsttafel" },
+    { fr: "Le vestiaire", nl: "De vestiaire" },
+  ],
+
+  "Actualité — la hausse de la TVA": [
+    { fr: "L'addition grimpe", nl: "De rekening stijgt" },
+    { fr: "Le taux de TVA", nl: "Het btw-tarief" },
+    { fr: "Une augmentation significative", nl: "Een aanzienlijke verhoging" },
+    { fr: "Une nuitée", nl: "Een overnachting" },
+    { fr: "Un séjour", nl: "Een verblijf" },
+    { fr: "Désormais", nl: "Voortaan / vanaf nu" },
+    { fr: "La marge (nette / bénéficiaire)", nl: "De (netto)marge = omzet – kosten" },
+    { fr: "S'inquiéter", nl: "Zich zorgen maken" },
+    { fr: "Être affaibli", nl: "Verzwakt zijn" },
+    { fr: "Créer l'attrait", nl: "Aantrekkingskracht creëren" },
+    { fr: "Les craintes", nl: "De bezorgdheden / angsten" },
+    { fr: "Les mesures transitoires", nl: "De overgangsmaatregelen" },
+    { fr: "Un critère absurde", nl: "Een absurd criterium" },
+    { fr: "Être impacté par quelque chose", nl: "Beïnvloed worden door iets" },
+    { fr: "Être perçu comme", nl: "Beschouwd worden als" },
+    { fr: "Dénoncer une mesure", nl: "Een maatregel aanklagen" },
+    { fr: "(ne pas) être épargné par", nl: "(niet) gespaard worden door" },
+    { fr: "Évitable ≠ inévitable", nl: "Vermijdbaar ≠ onvermijdbaar" },
+    { fr: "Fragiliser (un secteur)", nl: "(een sector) verzwakken" },
+  ],
+
+  "L'emploi": [
+    { fr: "Postuler (un emploi)", nl: "Solliciteren (voor een job)" },
+    { fr: "Un(e) candidat(e)", nl: "Een kandidaat" },
+    { fr: "Recruter / l'embauche", nl: "Aanwerven / de aanwerving" },
+    { fr: "Une offre d'emploi / une vacature", nl: "Een vacature" },
+    { fr: "Un CV (curriculum vitae)", nl: "Een CV" },
+    { fr: "Une lettre de motivation", nl: "Een motivatiebrief" },
+    { fr: "Un entretien d'embauche", nl: "Een sollicitatiegesprek" },
+    { fr: "Un atout / un point positif", nl: "Een troef / een pluspunt" },
+    { fr: "Un diplôme", nl: "Een diploma" },
+    { fr: "Disponible immédiatement", nl: "Onmiddellijk beschikbaar" },
+    { fr: "Le permis de conduire", nl: "Een rijbewijs" },
+    { fr: "Au moins X ans d'expérience requis", nl: "Minstens X jaar ervaring vereist" },
+    { fr: "Un chantier", nl: "Een bouwwerf" },
+    { fr: "Un contrat à durée indéterminée (CDI)", nl: "Een contract van onbepaalde duur" },
+    { fr: "Un contrat à durée déterminée (CDD)", nl: "Een contract van bepaalde duur" },
+    { fr: "Le salaire minimum", nl: "Het minimumloon" },
+  ],
+
+  "Au téléphone": [
+    { fr: "Allô, je suis bien au… ? / C'est bien… ?", nl: "Goed nummer?" },
+    { fr: "Ici Monsieur X / Monsieur X à l'appareil", nl: "Zich voorstellen aan de telefoon" },
+    { fr: "C'est de la part de qui ?", nl: "Wie is er aan de lijn?" },
+    { fr: "Pourrais-je parler à M. X s'il vous plaît ?", nl: "Iemand te spreken vragen" },
+    { fr: "Je vous le/la passe. Ne quittez pas.", nl: "Doorverbinden" },
+    { fr: "Pourrais-je lui laisser un message ?", nl: "Een boodschap achterlaten" },
+    { fr: "Il n'est pas là pour le moment. Il est en réunion.", nl: "Niet aanwezig / in vergadering" },
+    { fr: "Pourriez-vous répéter plus lentement ?", nl: "Vragen om langzamer te herhalen" },
+    { fr: "Vous vous êtes trompé de numéro.", nl: "Verkeerd nummer" },
+    { fr: "Au revoir / Merci d'avoir appelé.", nl: "Afscheid aan de telefoon" },
+  ],
+
+  "La réunion — vocabulaire": [
+    { fr: "Tenir une réunion", nl: "Een vergadering houden" },
+    { fr: "L'ordre du jour", nl: "De agenda (van de vergadering)" },
+    { fr: "Un tour de table", nl: "Een rondje (iedereen aan het woord)" },
+    { fr: "Un intervenant", nl: "Een spreker" },
+    { fr: "Donner la parole à quelqu'un", nl: "Het woord geven aan iemand" },
+    { fr: "Prendre la parole", nl: "Het woord nemen" },
+    { fr: "Un objectif", nl: "Een doelstelling" },
+    { fr: "Le bilan", nl: "De balans / de stand van zaken" },
+    { fr: "Un consensus / un compromis", nl: "Een consensus / een compromis" },
+    { fr: "Les points clés", nl: "De kernpunten" },
+    { fr: "Voter", nl: "Stemmen" },
+    { fr: "Le résumé / la synthèse", nl: "De samenvatting" },
+    { fr: "Le suivi des décisions", nl: "De opvolging van de beslissingen" },
+    { fr: "Ne pas s'écarter du sujet", nl: "Niet afdwalen van het onderwerp" },
+    { fr: "Revenir sur un point", nl: "Terugkomen op een punt" },
+    { fr: "Approuver", nl: "Goedkeuren" },
+  ],
+
+  "La réunion — formules": [
+    { fr: "Nous sommes réunis aujourd'hui pour…", nl: "We zijn hier vandaag samengekomen om…" },
+    { fr: "L'objectif de la réunion est de…", nl: "Het doel van de vergadering is om…" },
+    { fr: "Pour résumer, nous avons décidé de…", nl: "Ter samenvatting: we hebben beslist om…" },
+    { fr: "Le budget prévu est de… euros. Il comprend…", nl: "Het voorziene budget is… euro. Het omvat…" },
+    { fr: "Je propose d'organiser l'événement le…", nl: "Ik stel voor het evenement te organiseren op…" },
+    { fr: "Monsieur/Madame X a ouvert la séance à… en souhaitant la bienvenue aux participants.", nl: "De heer/mevrouw X heeft de zitting geopend om… en de deelnemers verwelkomd." },
+    { fr: "L'ordre du jour était le suivant :", nl: "De agenda was als volgt:" },
+  ],
+
+  "Les articulateurs — inleiding & opsomming": [
+    { fr: "Tout d'abord / En premier lieu", nl: "Allereerst / In eerste plaats" },
+    { fr: "En ce qui concerne / à propos de", nl: "Wat betreft" },
+    { fr: "Dans le cadre de", nl: "In het kader van" },
+    { fr: "D'abord / Premièrement", nl: "Eerst / Ten eerste" },
+    { fr: "Ensuite / Deuxièmement", nl: "Vervolgens / Ten tweede" },
+    { fr: "Par ailleurs", nl: "Bovendien" },
+    { fr: "Enfin / Finalement", nl: "Ten slotte" },
+    { fr: "D'une part… d'autre part", nl: "Enerzijds… anderzijds" },
+  ],
+
+  "Les articulateurs — toevoeging & tegenstelling": [
+    { fr: "De plus / En outre", nl: "Bovendien" },
+    { fr: "Également / Aussi", nl: "Ook / Eveneens" },
+    { fr: "Non seulement… mais aussi", nl: "Niet alleen… maar ook" },
+    { fr: "Qui plus est", nl: "Sterker nog" },
+    { fr: "Cependant / Néanmoins", nl: "Echter / Desalniettemin" },
+    { fr: "Toutefois / Pourtant", nl: "Toch / Nochtans" },
+    { fr: "En revanche / Au contraire", nl: "Daarentegen / In tegendeel" },
+    { fr: "Or", nl: "Nu / Welnu" },
+    { fr: "Bien que + subjonctif", nl: "Hoewel" },
+    { fr: "Malgré + nom", nl: "Ondanks" },
+  ],
+
+  "Les articulateurs — oorzaak, gevolg & besluit": [
+    { fr: "Car / Parce que", nl: "Want / Omdat" },
+    { fr: "Puisque / Étant donné que", nl: "Aangezien" },
+    { fr: "En raison de + nom", nl: "Wegens" },
+    { fr: "Grâce à + nom", nl: "Dankzij" },
+    { fr: "À cause de + nom", nl: "Door / Vanwege" },
+    { fr: "Donc / Ainsi", nl: "Dus / Zo" },
+    { fr: "Par conséquent / De ce fait", nl: "Bijgevolg / Daardoor" },
+    { fr: "C'est pourquoi", nl: "Daarom" },
+    { fr: "Aussi + inversie", nl: "Derhalve" },
+    { fr: "Par exemple / Ainsi", nl: "Bijvoorbeeld" },
+    { fr: "Notamment", nl: "Met name / In het bijzonder" },
+    { fr: "Tel que / Comme", nl: "Zoals" },
+    { fr: "En conclusion / Pour conclure", nl: "Ter conclusie" },
+    { fr: "En résumé / En somme", nl: "Samenvatting / Al met al" },
+    { fr: "Bref / En définitive", nl: "Kortom / Uiteindelijk" },
+    { fr: "À condition que + subjonctif", nl: "Op voorwaarde dat" },
+    { fr: "Pourvu que + subjonctif", nl: "Mits" },
+    { fr: "À moins que + subjonctif", nl: "Tenzij" },
+  ],
+
+  "Pronom démonstratifs": [
+    { fr: "Celui", nl: "Die / Dat (mannelijk enkelvoud)", hint: "Le projet de Marc est meilleur que celui de Paul." },
+    { fr: "Celle", nl: "Die / Dat (vrouwelijk enkelvoud)", hint: "Nos ventes sont supérieures à celles de l'an dernier." },
+    { fr: "Ceux", nl: "Die / Dat (mannelijk meervoud)", hint: "Les résultats ceux dont vous parlez..." },
+    { fr: "Celles", nl: "Die / Dat (vrouwelijk meervoud)" },
+    { fr: "Ce / Ceci / Cela / Ça", nl: "Dit / Dat (onzijdig — voor ideeën en situaties)" },
+    { fr: "Ce → vóór être", nl: "C'est intéressant. / Ce que tu dis est vrai.", hint: "Gebruik 'ce' vóór het werkwoord 'être'" },
+    { fr: "Ceci", nl: "Verwijst naar iets dat NOG volgt", hint: "Retenez bien ceci : la réunion est annulée." },
+    { fr: "Cela / Ça", nl: "Verwijst naar iets eerder gezegd", hint: "Formeel: cela. Informeel: ça" },
+    { fr: "Celui-ci / Celle-ci", nl: "Deze (nabij)" },
+    { fr: "Celui-là / Celle-là", nl: "Die (veraf)" },
+  ],
+
+  "Grammaire — si-structuur & tijden": [
+    { fr: "Si + présent → ?", nl: "→ Futur simple of présent", hint: "Si tu travailles, tu réussiras." },
+    { fr: "Si + imparfait → ?", nl: "→ Conditionnel présent", hint: "Si tu travaillais, tu réussirais." },
+    { fr: "Si + plus-que-parfait → ?", nl: "→ Conditionnel passé", hint: "Si tu avais travaillé, tu aurais réussi." },
+    { fr: "Futur antérieur — vorming", nl: "avoir/être (futur simple) + VD", hint: "j'aurai travaillé / il sera parti" },
+    { fr: "Futur antérieur — gebruik", nl: "Handeling die voltooid zal zijn vóór een andere toekomstige handeling", hint: "Na: dès que, aussitôt que, une fois que" },
+    { fr: "Conditionnel passé — vorming", nl: "avoir/être (conditionnel présent) + VD", hint: "j'aurais travaillé / il serait parti" },
+    { fr: "Conditionnel passé — gebruik", nl: "Hypothetische situatie in het verleden (spijt/verwijt)", hint: "Si + PQP → conditionnel passé" },
+    { fr: "Imparfait — gebruik", nl: "Beschrijving, achtergrond, gewoonten, duurzame toestand" },
+    { fr: "Passé composé — gebruik", nl: "Voltooide handeling, eenmalig feit, reeks feiten" },
+    { fr: "Depuis + présent", nl: "Situatie die NOG duurt", hint: "Je travaille ici depuis 5 ans." },
+    { fr: "Pendant + passé composé", nl: "Duur van voltooide actie", hint: "J'ai travaillé là-bas pendant 3 ans." },
+    { fr: "Pour + durée", nl: "Geplande duur", hint: "Je pars pour deux semaines." },
+    { fr: "Il y a + durée", nl: "Geleden (tijdstip)", hint: "Il y a deux ans, j'ai changé de poste." },
+  ],
+
+  "Subjonctif présent": [
+    { fr: "Subjonctif présent — vorming", nl: "Stam van ils-vorm présent + -e, -es, -e, -ions, -iez, -ent", hint: "ils travaillent → que je travaille" },
+    { fr: "être (subjonctif)", nl: "que je sois / que nous soyons" },
+    { fr: "avoir (subjonctif)", nl: "que j'aie / que nous ayons" },
+    { fr: "aller (subjonctif)", nl: "que j'aille / que nous allions" },
+    { fr: "faire (subjonctif)", nl: "que je fasse / que nous fassions" },
+    { fr: "pouvoir (subjonctif)", nl: "que je puisse / que nous puissions" },
+    { fr: "vouloir (subjonctif)", nl: "que je veuille / que nous voulions" },
+    { fr: "savoir (subjonctif)", nl: "que je sache / que nous sachions" },
+    { fr: "Subjonctif passé — vorming", nl: "avoir/être (subjonctif présent) + VD", hint: "que j'aie travaillé / qu'il soit parti" },
+    { fr: "il faut que / il est nécessaire que", nl: "→ subjonctif verplicht" },
+    { fr: "bien que / quoique / pour que / avant que", nl: "→ subjonctif verplicht" },
+    { fr: "espérer que / parce que / après que", nl: "→ GEEN subjonctif → indicatif!" },
+    { fr: "Entre vs Parmi", nl: "Entre: tussen 2 elementen. Parmi: meer dan 2", hint: "entre lui et moi / parmi les candidats" },
+    { fr: "Dont vs Duquel/De laquelle", nl: "Dont: na ww. + de. Duquel/De laquelle: na voorzetsel + de", hint: "parler de → dont | à côté de → duquel" },
+    { fr: "Accord du participe passé (avoir)", nl: "VD past zich aan als direct object VOOR het werkwoord staat", hint: "Les documents que j'ai envoyés..." },
+    { fr: "Accord du participe passé (être)", nl: "VD past zich altijd aan het onderwerp aan", hint: "Elle est partie. / Ils sont partis." },
+  ],
+
+  "Expression écrite — mail professionnel": [
+    { fr: "Formule d'appel — onbekend", nl: "Madame, Monsieur" },
+    { fr: "Formule d'appel — man, naam gekend", nl: "Monsieur Dupont" },
+    { fr: "Formule d'appel — vrouw, naam gekend", nl: "Madame Dupont" },
+    { fr: "Je me permets de vous contacter au sujet de…", nl: "Ik neem de vrijheid u te contacteren betreffende…" },
+    { fr: "Suite à notre entretien du [date], je vous contacte afin de…", nl: "Naar aanleiding van ons gesprek van [datum] contacteer ik u om…" },
+    { fr: "En réponse à votre courriel du [date],…", nl: "In antwoord op uw e-mail van [datum]…" },
+    { fr: "Je vous prie de bien vouloir + infinitif", nl: "Gelieve te + infinitief" },
+    { fr: "Pourriez-vous + infinitif ?", nl: "Zou u … kunnen?" },
+    { fr: "Je vous serais reconnaissant(e) de bien vouloir…", nl: "Ik zou u dankbaar zijn als u…" },
+    { fr: "Je vous informe que… / Je vous confirme que…", nl: "Ik deel u mee dat… / Ik bevestig dat…" },
+    { fr: "Je me tiens à votre disposition pour…", nl: "Ik sta tot uw beschikking voor…" },
+    { fr: "Dans l'attente de votre réponse,…", nl: "In afwachting van uw antwoord…" },
+    { fr: "N'hésitez pas à me contacter pour tout renseignement complémentaire.", nl: "Aarzel niet mij te contacteren voor bijkomende informatie." },
+    { fr: "Formule de politesse — zeer formeel", nl: "Veuillez agréer, madame, monsieur, l'expression de mes salutations distinguées." },
+    { fr: "Formule de politesse — formeel", nl: "Je vous prie d'agréer, madame/monsieur, mes salutations distinguées." },
+    { fr: "Formule de politesse — neutraal", nl: "Cordialement, / Bien cordialement," },
+    { fr: "Demande d'information (template)", nl: "Je me permets de vous contacter afin d'obtenir des informations concernant [sujet]. Pourriez-vous m'indiquer [vraag] ?" },
+    { fr: "Réclamation (template)", nl: "Je me vois dans l'obligation de vous signaler un problème concernant [sujet]. C'est pourquoi je vous demande de bien vouloir [actie] dans les meilleurs délais." },
+    { fr: "Réponse à réclamation (template)", nl: "Nous sommes navrés d'apprendre que [problème]. Après vérification, il s'avère que [uitleg]. Aussi, avons-nous décidé de [oplossing]." },
+    { fr: "Demande de rendez-vous (template)", nl: "Seriez-vous disponible le [datum] à [uur], ou le [datum alternatief] ?" },
+  ],
+
+};
+
+// ═══════════════════════════════════════════════════════════
+//  LOGIC
+// ═══════════════════════════════════════════════════════════
+
+const TOPIC_GROUPS = [
+  {
+    label: "Transport & evenementen",
+    topics: ["Les déplacements professionnels", "Hébergement & réserveren",
+             "Les événements professionnels — stand", "Organisateur d'événements — général",
+             "Types d'événements", "Salle, technique & restauration"],
+  },
+  {
+    label: "Actualiteit & werk",
+    topics: ["Actualité — la hausse de la TVA", "L'emploi"],
+  },
+  {
+    label: "Professionele communicatie",
+    topics: ["Au téléphone", "La réunion — vocabulaire", "La réunion — formules",
+             "Expression écrite — mail professionnel"],
+  },
+  {
+    label: "Articulateurs du discours",
+    topics: ["Les articulateurs — inleiding & opsomming",
+             "Les articulateurs — toevoeging & tegenstelling",
+             "Les articulateurs — oorzaak, gevolg & besluit"],
+  },
+  {
+    label: "Grammaire",
+    topics: ["Pronom démonstratifs", "Grammaire — si-structuur & tijden", "Subjonctif présent"],
+  },
+];
+
+let queue = [];
+let done = 0;
+let total = 0;
+let flipped = false;
+let currentTopic = null;
+
+const topicScreen = document.getElementById('topic-screen');
+const cardScreen  = document.getElementById('card-screen');
+const doneScreen  = document.getElementById('done-screen');
+
+function buildTopics() {
+  const list = document.getElementById('topic-list');
+  list.innerHTML = '';
+  for (const group of TOPIC_GROUPS) {
+    const wrap = document.createElement('div');
+    wrap.className = 'topic-group';
+    const label = document.createElement('div');
+    label.className = 'topic-group-label';
+    label.textContent = group.label;
+    wrap.appendChild(label);
+    for (const name of group.topics) {
+      const cards = DATA[name];
+      if (!cards) continue;
+      const btn = document.createElement('button');
+      btn.className = 'topic-btn';
+      btn.innerHTML = `<span>${name}</span><span class="count">${cards.length} kaarten</span>`;
+      btn.addEventListener('click', () => startTopic(name, DATA[name]));
+      wrap.appendChild(btn);
+    }
+    list.appendChild(wrap);
+  }
+}
+
+document.getElementById('btn-all').addEventListener('click', () => {
+  const all = Object.values(DATA).flat();
+  startTopic('Alle vocabulaire', all);
+});
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function startTopic(name, cards) {
+  currentTopic = { name, cards };
+  queue = shuffle(cards);
+  total = queue.length;
+  done = 0;
+  topicScreen.style.display = 'none';
+  doneScreen.style.display = 'none';
+  cardScreen.style.display = 'block';
+  document.getElementById('topic-name-label').textContent = name;
+  showCard();
+}
+
+function showCard() {
+  const card = queue[0];
+  flipped = false;
+  document.getElementById('card-inner').classList.remove('flipped');
+  document.getElementById('front-word').textContent = card.nl;
+  document.getElementById('front-hint').textContent = '';
+  document.getElementById('back-word').textContent = card.fr;
+  document.getElementById('back-hint').textContent = card.hint || '';
+  document.getElementById('answer-btns').classList.remove('visible');
+  document.getElementById('flip-hint').style.visibility = 'visible';
+
+  const pct = Math.round((done / total) * 100);
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('progress-label').textContent = `${done} / ${total} juist`;
+  const remaining = queue.length - 1;
+  document.getElementById('queue-label').textContent = remaining > 0 ? `${remaining} nog in de rij` : '';
+}
+
+document.getElementById('card-wrap').addEventListener('click', () => {
+  if (flipped) return;
+  flipped = true;
+  document.getElementById('card-inner').classList.add('flipped');
+  document.getElementById('answer-btns').classList.add('visible');
+  document.getElementById('flip-hint').style.visibility = 'hidden';
+});
+
+document.getElementById('btn-right').addEventListener('click', () => {
+  queue.shift();
+  done++;
+  if (queue.length === 0) showDone();
+  else showCard();
+});
+
+document.getElementById('btn-wrong').addEventListener('click', () => {
+  const card = queue.shift();
+  const pos = Math.max(1, Math.floor(Math.random() * (queue.length + 1)));
+  queue.splice(pos, 0, card);
+  showCard();
+});
+
+function showDone() {
+  cardScreen.style.display = 'none';
+  doneScreen.style.display = 'block';
+  document.getElementById('done-msg').textContent =
+    `Je hebt alle ${total} kaarten van "${currentTopic.name}" correct beantwoord!`;
+}
+
+document.getElementById('retry-btn').addEventListener('click', () => {
+  startTopic(currentTopic.name, currentTopic.cards);
+});
+document.getElementById('home-btn').addEventListener('click', goHome);
+document.getElementById('back-btn').addEventListener('click', goHome);
+
+function goHome() {
+  cardScreen.style.display = 'none';
+  doneScreen.style.display = 'none';
+  topicScreen.style.display = 'block';
+}
+
+buildTopics();
+</script>
+</body>
+</html>
